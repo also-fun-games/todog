@@ -30,9 +30,12 @@
 
 #include "shape_3d.h"
 
+#include "core/config/project_settings.h"
+#include "core/object/class_db.h"
 #include "scene/main/scene_tree.h"
 #include "scene/resources/mesh.h"
-#include "servers/physics_server_3d.h"
+#include "servers/physics_3d/physics_server_3d.h"
+#include "servers/physics_3d/physics_server_3d_manager.h"
 
 void Shape3D::add_vertices_to_array(Vector<Vector3> &array, const Transform3D &p_xform) {
 	Vector<Vector3> toadd = get_debug_mesh_lines();
@@ -143,6 +146,20 @@ void Shape3D::_update_shape() {
 	debug_mesh_cache.unref();
 }
 
+void Shape3D::_validate_property(PropertyInfo &p_property) const {
+	if (p_property.name == "custom_solver_bias" && GLOBAL_GET(PhysicsServer3DManager::setting_property_name) == PhysicsServer3DManager::JOLT_PHYSICS_NAME) {
+		// This property is not used by Jolt Physics. Hide it from the editor to avoid confusion.
+		// Third-party physics engines may make use of this property, so we leave it visible for those.
+		p_property.usage = PROPERTY_USAGE_STORAGE;
+	}
+
+	if (p_property.name == "margin" && GLOBAL_GET(PhysicsServer3DManager::setting_property_name) == PhysicsServer3DManager::GODOT_PHYSICS_3D_NAME) {
+		// This property is not used by GodotPhysics3D. Hide it from the editor to avoid confusion.
+		// Third-party physics engines may make use of this property, so we leave it visible for those.
+		p_property.usage = PROPERTY_USAGE_STORAGE;
+	}
+}
+
 void Shape3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_custom_solver_bias", "bias"), &Shape3D::set_custom_solver_bias);
 	ClassDB::bind_method(D_METHOD("get_custom_solver_bias"), &Shape3D::get_custom_solver_bias);
@@ -165,5 +182,5 @@ Shape3D::Shape3D(RID p_shape) :
 
 Shape3D::~Shape3D() {
 	ERR_FAIL_NULL(PhysicsServer3D::get_singleton());
-	PhysicsServer3D::get_singleton()->free(shape);
+	PhysicsServer3D::get_singleton()->free_rid(shape);
 }

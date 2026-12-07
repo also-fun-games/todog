@@ -30,9 +30,11 @@
 
 #include "texture_3d_editor_plugin.h"
 
+#include "core/object/callable_mp.h"
 #include "editor/editor_string_names.h"
 #include "editor/scene/texture/color_channel_selector.h"
 #include "editor/themes/editor_scale.h"
+#include "scene/gui/button.h"
 #include "scene/gui/label.h"
 
 // Shader sources.
@@ -92,6 +94,9 @@ void Texture3DEditor::_notification(int p_what) {
 				Ref<Font> metadata_label_font = get_theme_font(SNAME("expression"), EditorStringName(EditorFonts));
 				info->add_theme_font_override(SceneStringName(font), metadata_label_font);
 			}
+			if (info_toggle) {
+				info_toggle->set_button_icon(get_editor_theme_icon(SNAME("Info")));
+			}
 			theme_cache.outline_color = get_theme_color(SNAME("extra_border_color_1"), EditorStringName(Editor));
 		} break;
 	}
@@ -111,27 +116,19 @@ void Texture3DEditor::_texture_changed() {
 }
 
 void Texture3DEditor::_update_material(bool p_texture_changed) {
-	material->set_shader_parameter("layer", (layer->get_value() + 0.5) / texture->get_depth());
+	texture_material->set_shader_parameter("layer", (layer->get_value() + 0.5) / texture->get_depth());
 
 	if (p_texture_changed) {
-		material->set_shader_parameter("tex", texture->get_rid());
+		texture_material->set_shader_parameter("tex", texture->get_rid());
 	}
 
-	material->set_shader_parameter("u_channel_factors", channel_selector->get_selected_channel_factors());
+	texture_material->set_shader_parameter("u_channel_factors", channel_selector->get_selected_channel_factors());
 }
 
 void Texture3DEditor::_draw_outline() {
 	const float outline_width = Math::round(EDSCALE);
 	const Rect2 outline_rect = texture_rect->get_rect().grow(outline_width * 0.5);
 	draw_rect(outline_rect, theme_cache.outline_color, false, outline_width);
-}
-
-void Texture3DEditor::_make_shaders() {
-	shader.instantiate();
-	shader->set_code(texture_3d_shader);
-
-	material.instantiate();
-	material->set_shader(shader);
 }
 
 void Texture3DEditor::_texture_rect_update_area() {
@@ -195,7 +192,7 @@ void Texture3DEditor::_update_gui() {
 	}
 
 	const uint32_t components_mask = Image::get_format_component_mask(format);
-	if (is_power_of_2(components_mask)) {
+	if (Math::is_power_of_2(components_mask)) {
 		// Only one channel available, no point in showing a channel selector.
 		channel_selector->hide();
 	} else {
@@ -208,6 +205,20 @@ void Texture3DEditor::on_selected_channels_changed() {
 	_update_material(false);
 }
 
+void Texture3DEditor::_toggle_info() {
+	info->set_visible(!info->is_visible());
+	info_toggle->set_modulate(Color(1, 1, 1, info->is_visible() ? 0.8 : 0.4));
+}
+
+void Texture3DEditor::init_shaders() {
+	texture_shader.instantiate();
+	texture_shader->set_code(texture_3d_shader);
+}
+
+void Texture3DEditor::finish_shaders() {
+	texture_shader.unref();
+}
+
 void Texture3DEditor::edit(Ref<Texture3D> p_texture) {
 	if (texture.is_valid()) {
 		texture->disconnect_changed(callable_mp(this, &Texture3DEditor::_texture_changed));
@@ -216,12 +227,13 @@ void Texture3DEditor::edit(Ref<Texture3D> p_texture) {
 	texture = p_texture;
 
 	if (texture.is_valid()) {
-		if (shader.is_null()) {
-			_make_shaders();
+		if (texture_material.is_null()) {
+			texture_material.instantiate();
+			texture_material->set_shader(texture_shader);
 		}
 
 		texture->connect_changed(callable_mp(this, &Texture3DEditor::_texture_changed));
-		texture_rect->set_material(material);
+		texture_rect->set_material(texture_material);
 
 		setting = true;
 		layer->set_value(0);
@@ -282,6 +294,20 @@ Texture3DEditor::Texture3DEditor() {
 	info->set_anchor(SIDE_TOP, 1);
 
 	add_child(info);
+
+	info_toggle = memnew(Button);
+	info_toggle->set_flat(true);
+	info_toggle->set_tooltip_text(TTRC("Toggle metadata overlay."));
+	info_toggle->set_theme_type_variation("PreviewLightButton");
+	info_toggle->set_modulate(Color(1, 1, 1, 0.8));
+	info_toggle->set_h_grow_direction(GROW_DIRECTION_END);
+	info_toggle->set_v_grow_direction(GROW_DIRECTION_BEGIN);
+	info_toggle->set_anchor(SIDE_LEFT, 0);
+	info_toggle->set_anchor(SIDE_RIGHT, 0);
+	info_toggle->set_anchor(SIDE_BOTTOM, 1);
+	info_toggle->set_anchor(SIDE_TOP, 1);
+	info_toggle->connect(SceneStringName(pressed), callable_mp(this, &Texture3DEditor::_toggle_info));
+	add_child(info_toggle);
 }
 
 Texture3DEditor::~Texture3DEditor() {

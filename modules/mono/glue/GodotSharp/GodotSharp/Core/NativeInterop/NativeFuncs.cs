@@ -3,6 +3,7 @@
 // ReSharper disable InconsistentNaming
 
 using System;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Godot.SourceGenerators.Internal;
 
@@ -16,6 +17,7 @@ namespace Godot.NativeInterop
      */
 
     [GenerateUnmanagedCallbacks(typeof(UnmanagedCallbacks))]
+    [StackTraceHidden]
     public static unsafe partial class NativeFuncs
     {
         private static bool initialized;
@@ -40,6 +42,8 @@ namespace Godot.NativeInterop
         // Custom functions
 
         internal static partial godot_bool godotsharp_dotnet_module_is_initialized();
+
+        internal static partial void godotsharp_initialize_marshaling_information(out ulong r_ref_count_offset, out ulong r_capacity_offset, out ulong r_size_offset, out ulong r_data_offset);
 
         public static partial IntPtr godotsharp_method_bind_get_method(in godot_string_name p_classname,
             in godot_string_name p_methodname);

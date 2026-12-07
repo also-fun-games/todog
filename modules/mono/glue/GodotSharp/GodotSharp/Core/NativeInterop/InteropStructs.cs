@@ -103,6 +103,16 @@ namespace Godot.NativeInterop
             readonly get => (Godot.Variant.Type)expected;
             set => expected = (int)value;
         }
+
+        public static godot_variant_call_error CreateInvalidArgumentCountError(int expected, int provided)
+        {
+            return new godot_variant_call_error
+            {
+                error = provided < expected
+                    ? godot_variant_call_error_error.GODOT_CALL_ERROR_CALL_ERROR_TOO_FEW_ARGUMENTS
+                    : godot_variant_call_error_error.GODOT_CALL_ERROR_CALL_ERROR_TOO_MANY_ARGUMENTS
+            };
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -538,7 +548,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != IntPtr.Zero ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != IntPtr.Zero ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -769,7 +779,6 @@ namespace Godot.NativeInterop
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 get => _arrayVector.Size;
             }
-
             public readonly unsafe bool IsReadOnly
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -782,11 +791,10 @@ namespace Godot.NativeInterop
         {
             private IntPtr _writeProxy;
             public unsafe godot_variant* _ptr;
-
             public readonly unsafe int Size
             {
                 [MethodImpl(MethodImplOptions.AggressiveInlining)]
-                get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+                get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
             }
         }
 
@@ -936,7 +944,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -967,7 +975,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -998,7 +1006,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -1029,7 +1037,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -1060,7 +1068,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -1091,7 +1099,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -1122,7 +1130,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -1153,7 +1161,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -1185,7 +1193,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 
@@ -1217,7 +1225,7 @@ namespace Godot.NativeInterop
         public readonly unsafe int Size
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => _ptr != null ? (int)(*((ulong*)_ptr - 1)) : 0;
+            get => _ptr != null ? (int)(*(ulong*)((byte*)_ptr - Marshaling.DataOffset + Marshaling.SizeOffset)) : 0;
         }
     }
 

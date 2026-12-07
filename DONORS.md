@@ -12,19 +12,22 @@ generous deed immortalized in the next stable release of Godot Engine.
 
 ## Patrons
 
-    Khronos® Group <https://www.khronos.org/>
     Scorewarrior <https://scwr.gg/godot>
+    W4 Games <https://w4games.com/>
 
 ## Platinum sponsors
 
+    Battlefield Studios <https://portal.battlefield.com/>
     JetBrains <https://www.jetbrains.com/lp/rider-godot/>
+    Manus <https://manus.im/>
+    Mega Crit <https://www.megacrit.com/>
+    Mike Klubnika <https://mikeklubnika.com/>
     V-Sekai <https://github.com/V-Sekai>
-    W4 Games <https://w4games.com/>
 
 ## Gold sponsors
 
-    Mega Crit <https://www.megacrit.com/>
-    Player2 <https://player2.game/>
+    Arm <https://www.arm.com/>
+    DeNA Co., Ltd. <https://dena.com/intl/>
     Prehensile Tales <https://prehensile-tales.com>
     Robot Gentleman <http://robotgentleman.com/>
 
@@ -35,16 +38,17 @@ generous deed immortalized in the next stable release of Godot Engine.
     Broken Rules <https://brokenrul.es>
     Chasing Carrots <https://www.chasing-carrots.com>
     Copia Wealth Studios <https://copiawealthstudios.com/>
+    Evil Trout Inc. <https://eviltrout.com/>
     Games by Malcs <https://gamesbymalcs.com/>
-    LoadComplete <https://loadcomplete.com/>
     Null <https://null.com/>
     Playful Studios <https://playfulstudios.com/>
     Re-Logic <https://re-logic.com/>
+    Sentry <https://sentry.io/welcome/?utm_source=godotengine&utm_medium=paid-community&utm_campaign=gaming-fy26q3-evergreen&utm_content=static-ad-godot-eng-sponsor-trysentry>
+    Wavedash <https://wavedash.com>
 
 ## Diamond members
 
-    ASIFA-Hollywood <https://www.asifa-hollywood.org/>
-    Christina Coffin <https://bsky.app/profile/christinacoffin.bsky.social>
+    Acerola <https://www.youtube.com/@Acerola_t>
     Kanda <https://www.kanda.dk>
     Petr Kharitonov <https://petrkharitonov.com/>
     Sylv <https://rankith.itch.io/unnamed-space-idle-prototype>
@@ -53,64 +57,86 @@ generous deed immortalized in the next stable release of Godot Engine.
 ## Titanium members
 
     Adriaan de Jongh <https://adriaan.games>
-    Basically Games
+    Basically Games <https://www.basicallygames.com/>
+    Bill
+    Blendkit <https://www.blendkit.com/>
     Deloryan <https://www.deloryan.com/>
     Draknek & Friends <https://www.draknek.org/>
-    Garry Newman
-    Gigabrain AI Reddit Search Engine <https://thegigabrain.com?utm_source=godot>
+    Flockbay <https://flockbay.com/>
+    Garry Newman <https://garry.net/>
+    Hidden Folks <https://hiddenfolks.com>
     Justo Delgado Baudí <https://portfolio.mrcdk.com/>
+    Keith Bradner <https://keithbradner.com>
     Kenney <https://kenney.nl/>
-    Lucid Silence Games
-    Matthew Hall <https://crossyroad.com>
-    Megafauna Games <https://www.megafauna.games/>
+    LFCarry <https://lfcarry.com/>
+    MathArtBang <https://mathartbang.itch.io/>
+    Matt Hall <https://littlethingsgame.com>
     Midjiwan AB <https://www.midjiwan.com>
-    Patrick Curry <https://patrickcurry.com/>
-    PolyMars <https://polymars.dev/>
+    Miguel Piedrafita <https://miguel.build>
+    NekTek Games <https://nektek.games/>
+    PolyMars <https://youtube.com/@PolyMarsLIVE>
+    PoseMy.Art <https://PoseMy.Art>
     Purple Moss Collectors <https://purplemosscollectors.com>
-    RPG in a Box <https://www.rpginabox.com>
-    Starkandco <https://github.com/Starkandco>
+    Rémi Verschelde <https://github.com/akien-mga>
+    ShipThis <https://shipth.is/>
+    Space Kraken Studios <https://www.spacekraken.studio/>
+    The GameDev Tavern <https://www.youtube.com/@GameDevTavern>
     Tiago Magalhães <https://azerkail.github.io/>
     TrampolineTales <https://TrampolineTales.com/>
-    And 3 anonymous donors
+    Ziva.sh <https://ziva.sh>
+    And 2 anonymous donors
 
 ## Platinum members
 
     @reilaos
+    Aaron Pagano
     Andy Touch
-    Austin Hackett
+    Ben Botwin
     BlockImperiumGames (BIG)
     Bytten Studio
     Christopher Shifflett
     Cody Bentley
+    Cody Tidwell
+    Cristian P.
+    Daniel Cooper
     Darrin Massena
+    DrDeadlock
     Emergo Entertainment
+    Eric Burns (Blackonix)
+    Estee Studio, LLC
     Fabio Alessandrelli
+    Francis Nguyen
+    Francois Alliot
+    Gerard Laan
     GrammAcc
-    HP van Braam
+    Huge Workshop
     iCommitGames
     Jason Hamilton
-    Jeremy Blouir
+    Jon Bieber
     Jonah Stich
-    Josh Anthony
+    Justin McGettigan
+    k1r4n8
+    Liam M
     Ludvig Temperli Risan
+    Manerai Inc.
     Matthew Ekenstedt
     Memories in 8Bit
-    Michael Martin
+    Michael Alexsander
     Mike King
+    Nassor Frazier-Silva
     Neal Gompa (Conan Kudo)
-    Nico Ulriksen
     Nikita Blizniuk
+    Patrick Traynor
     Raptor85
-    Rémi Verschelde
     Ryan Heath
     Sacha & Solène Waked
-    ShikadiGum
     Silver Creek Entertainment
     Stephan Kessler
     Stephen Rice
+    Terry Cavanagh
+    TigerJ
     Walaber Entertainment
-    Wu Atnium
-    And 8 anonymous donors
+    And 7 anonymous donors
 
 ## Gold members
 
@@ -118,208 +144,228 @@ generous deed immortalized in the next stable release of Godot Engine.
     73unny
     80px
     A. Friedman
-    Abigail F.
     Admiral Potato
     Ajat BlackSun
-    Alex177Alex
+    Alan Fernandez
+    Alex McKinney
     alMoo Games
     Alnis Smidchens
     Alva Majo
+    Ambiguous Interactive
     Ammerfest
-    Amritpal Gill
+    Amora B.
     Andrea Monzini
+    Andreas Kilian (Sunnyslope Games)
+    AndreasOM
     Andrew Eiche
-    Ariya Studio
+    Anfinor Games
+    Arjen Beij
     Asher Glick
     Axthelm
-    Bäckdahl
-    BangTheWall
-    Bart Mistrot
-    beebanoo
-    Ben Rog-Wilhelm
+    Ben Rensmann
     Ben Sarsgard [Final Screw]
-    Benito
     Benjamin Bridges
-    Brut
+    Big Oaks Studios
+    Blaster972
+    Blue Voltage Games, LLC
     Bryce Dixon
+    Bäckdahl
     c64cosmin
     Carl van der Geest
-    Carlo Cabanilla
     Carlo del Mundo
+    Carlos Padial (Asturnazarí)
+    Carlos Ramírez
+    Carson McKinstry
+    Casual Garage Coder
+    Chaff Games
     Chamber of Light, Flower and Essence Incorporated*
+    Charlie "Flayra" Cleveland
+    Chet Faliszek
     Chocolate Software
     Chris Backas
+    Christian Sueiras
     Christine Elisabeth Koppel
+    Christopher Bandura
     Cindy Trieu
-    ClarkThyLord
     Codex404
+    Cody Peterson
     Conquintor
-    cora
     Corey Robinson
     Daniel Eichler
     Daniel Krafft
-    David Coles
+    Daniel Marsh
+    David Asher
     David Gehrig
+    David Jones-Gilardi
     David Snopek
     Deakcor
-    Dejan Pejcic
-    Delton Ding
+    DEKE / AGrumpyFox
+    Digit Dog
     DIGITAL ILIAD
-    Disco Cat
     Distorted Realities
     DitherDream
     Dominic Harris
     Dominik Frizel
-    Don't You Know Who I Am? Inc.
-    Drew Gilbert
-    DRK PHNX
+    DullyDev
     Dustuu
     Dylan Dromard
-    Ed Morley
+    Eamonn Irvine
     Edelweiss
     eelSkillz
     Ends
-    Eren Ogrul
     Eric Brand
-    Eric Phy
-    Faisal Al-Kubaisi (QatariGameDev)
     Felix Adam
     FeralBytes
-    Francis Jasmin
     Frozen Fractal
-    Gael Roussel
-    Gaudipern
-    GlassBrick
+    Game Foundry
+    Geoffroy Warin
+    GeoStage
+    Gerrard Lukacs
+    Goga Akobiya
+    Going Loud Studios
     Grau
     Grzegorz Wereszko
-    Guangzhou Lingchan
-    hiulit
     Holly Stubbs
     Huedeane
-    I.M.I.Self
     Illyan
     Immaculate Lift Studio
-    insomniacKoala
     Intrepid Marmot LLC
     Isaac Clerencia
     Isaac Marovitz
     Isaac W
     Ivan Tabashki
     jakemiki
-    Jam
     Jason Cawood
-    jeff compas
     Jeff Hungerford
+    Jesse Douglas
     Jesús Chicharro
-    Johannes Wuensch
     John Anders Stav
-    John Gabriel
     Jonas Yamazaki
     Jonathan
     Jonathan Bass
-    Jordan Chap
+    Josh Jones
+    Joshua OddBloom
     José Canepa
     Julian Todd
-    Justin Laster
-    Justin Sasso
+    K
+    Kagia Benjamin
     Kalydi Balázs
     KAR Games
-    Kiryonn
+    Karl Bittner
+    Kevin Morrell
+    kevin@guonaudio
+    Knot Done
     KOGA Mitsuhiro (@shiena)
-    korinVR
+    Korin
+    Kostya Stankevych
     Kristian Kriehl
-    KyletheDab
     Lars Thießen
+    LavishBehemoth
     Lee Ingram
+    Leo Fruehstueck
+    LePlacard
     Lisandro Lorea (Red Mage Games)
     Logan Apple
+    LokiShell Games
     Los Lecheros Maincreros
+    Louis Capps (Skweeker LLC)
+    LoveCraftStudio.AI
     Luca Junge
+    Luca Vazzano
+    Lui
     Luke_Username
-    LyaaaaaGames
+    Lyaaaaa Games
     m1n1ster
     Madison Nicole Videogames
     Mara Huldra
-    Marek Belski
-    Martin Šenkeřík
+    Mara Huldra
     Maskerade Games
-    Matthias B.
-    MCCCC
-    Michael Alexsander
+    Matt Mazzatenta
+    Meanwhile SRL
     Michael Gooch
-    Michael Harrington
+    Michel Trottier-McDonald
     Mike Matthews
-    Milton Monroe
     Modus Ponens
     Moshe Harris
     Moth Soup
     Mr. Byte
-    Muscarian Softworks
-    Nassor Paulino da Silva
-    Neuroticfly Games
+    MRSG
+    NEKERAFA
     nezticle
-    Niklas Wahrman
-    Nitzan Bueno
+    Nicolas Everhart
+    Nizar Beeran
     NotNet
+    Nozomu
+    Oasin Wolf
     Officine Pixel
     ohanaya3
     Okatima AB
-    ole-luk-oje
-    Oliver Oszko
-    Oscar Robin
+    osje44
     ovym
+    Parable Studios
     Parade of Rain
-    Patrick Forringer
-    Patrick Traynor
-    Paul Bettner
-    Péter Horváth-Lázár
+    Paul Lawitzki
+    Pete Goodwin
     Peter Langmayr
     Petr Maláč
     Phobos001
     pirey
+    Polytoria
+    Pressed Elephant
+    Péter Horváth-Lázár
     Rafa Laguna
     re:thinc
+    RedEye Games
     Reid Hannaford
+    Rein van der Woerd (rein.computer)
     Request
     Richard Ivánek
-    rmfandyplayz
     Robin Six
-    Robin Ward
     Rodz Labs
+    Roelof Pieters
     Ronny Mühle
-    Rubén Rüger
     Samuel Judd
-    Santi_FC
     shazzner
     Shifty The Dev
     Shiny Shinken
-    Silverclad Studios
-    Skie Radscale
-    Snow Diamond
+    SilverNozzle
     Sofox
-    Space Kraken Studios
     Spoony Panda
+    Sten Seifert - Aron_dc
     Stormbrew
-    telling howitis
-    tenuki
-    Terry Cavanagh
+    Studio Reverii
+    Studio Vii
+    Sunaba
+    Tanner Storment
+    terry kasey
     ThatGamer
+    The Crayon Eating Company
+    Theory Studios
+    Thomas Kurz
     Thomas Lobig
-    Timur Turatbekov
     Tobias Bocanegra
+    Tobias Holewa
+    Tom Francis
     Tom Langwaldt
-    Trevor Slocum
+    Trent Lee
     tukon
-    Urban Protagonist
-    Vincent Foulon
-    Vojtech Lacina
-    Voxel Floof
-    Watchinofoye
-    yopox
+    Tweek
+    Uriel Campos
+    Uxeron
+    Valentin "TeKrop" PORCHET
+    Verena Emmerich
+    Víctor Sanchis Saumell
+    Xelarender
+    Yann Lemos
+    Yannik2K
+    YoYo
+    Yukihiro Sayama
     zikes
     Zoey Smith
+    ΜΧΨ
+    ૮ ˶ᵔ ᵕ ᵔ˶ ა
     嗯大爷
-    And 118 anonymous donors
+    And 125 anonymous donors
 
 ## Silver and bronze donors
 

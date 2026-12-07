@@ -30,9 +30,12 @@
 
 #include "texture_layered_editor_plugin.h"
 
+#include "core/input/input.h"
+#include "core/object/callable_mp.h"
 #include "editor/editor_string_names.h"
 #include "editor/scene/texture/color_channel_selector.h"
 #include "editor/themes/editor_scale.h"
+#include "scene/gui/button.h"
 #include "scene/gui/label.h"
 
 // Shader sources.
@@ -145,12 +148,30 @@ constexpr const char *cubemap_array_shader = R"(
 void TextureLayeredEditor::gui_input(const Ref<InputEvent> &p_event) {
 	ERR_FAIL_COND(p_event.is_null());
 
+	if (!use_rotation) {
+		return;
+	}
+
 	Ref<InputEventMouseMotion> mm = p_event;
-	if (mm.is_valid() && (mm->get_button_mask().has_flag(MouseButtonMask::LEFT))) {
-		y_rot += -mm->get_relative().x * 0.01;
-		x_rot += -mm->get_relative().y * 0.01;
+	if (mm.is_valid() && mm->get_button_mask().has_flag(MouseButtonMask::RIGHT)) {
+		if (Input::get_singleton()->get_mouse_mode() == Input::MouseMode::MOUSE_MODE_VISIBLE) {
+			Input::get_singleton()->set_mouse_mode(Input::MouseMode::MOUSE_MODE_CAPTURED);
+		}
+
+		y_rot += mm->get_relative().x * 0.01;
+		x_rot = CLAMP(x_rot - mm->get_relative().y * 0.01, -Math::PI * 0.5f, Math::PI * 0.5f);
 
 		_update_material(false);
+	}
+
+	Ref<InputEventMouseButton> mb = p_event;
+	if (mb.is_valid() && mb->get_button_index() == MouseButton::RIGHT) {
+		if (Input::get_singleton()->get_mouse_mode() == Input::MouseMode::MOUSE_MODE_CAPTURED) {
+			Input::get_singleton()->set_mouse_mode(Input::MouseMode::MOUSE_MODE_VISIBLE);
+			Input::get_singleton()->warp_mouse(original_mouse_pos);
+		} else if (Input::get_singleton()->get_mouse_mode() == Input::MouseMode::MOUSE_MODE_VISIBLE) {
+			original_mouse_pos = mb->get_global_position();
+		}
 	}
 }
 
@@ -222,7 +243,7 @@ void TextureLayeredEditor::_update_gui() {
 	info->set_text(texture_info);
 
 	const uint32_t components_mask = Image::get_format_component_mask(format);
-	if (is_power_of_2(components_mask)) {
+	if (Math::is_power_of_2(components_mask)) {
 		// Only one channel available, no point in showing a channel selector.
 		channel_selector->hide();
 	} else {
@@ -248,6 +269,9 @@ void TextureLayeredEditor::_notification(int p_what) {
 				Ref<Font> metadata_label_font = get_theme_font(SNAME("expression"), EditorStringName(EditorFonts));
 				info->add_theme_font_override(SceneStringName(font), metadata_label_font);
 			}
+			if (info_toggle) {
+				info_toggle->set_button_icon(get_editor_theme_icon(SNAME("Info")));
+			}
 			theme_cache.outline_color = get_theme_color(SNAME("extra_border_color_1"), EditorStringName(Editor));
 		} break;
 	}
@@ -270,7 +294,7 @@ void TextureLayeredEditor::_update_material(bool p_texture_changed) {
 	materials[0]->set_shader_parameter("layer", layer->get_value());
 	materials[2]->set_shader_parameter("layer", layer->get_value());
 
-	Vector3 v(1, 1, 1);
+	Vector3 v(-1, -1, -1);
 	v.normalize();
 
 	Basis b;
@@ -283,6 +307,9 @@ void TextureLayeredEditor::_update_material(bool p_texture_changed) {
 	materials[2]->set_shader_parameter("rot", b);
 
 	if (p_texture_changed) {
+		const TextureLayered::LayeredType type = texture->get_layered_type();
+		use_rotation = type == TextureLayered::LAYERED_TYPE_CUBEMAP || type == TextureLayered::LAYERED_TYPE_CUBEMAP_ARRAY;
+
 		materials[texture->get_layered_type()]->set_shader_parameter("tex", texture->get_rid());
 	}
 
@@ -296,22 +323,18 @@ void TextureLayeredEditor::on_selected_channels_changed() {
 	_update_material(false);
 }
 
+void TextureLayeredEditor::_toggle_info() {
+	info->set_visible(!info->is_visible());
+	info_toggle->set_modulate(Color(1, 1, 1, info->is_visible() ? 0.8 : 0.4));
+}
+
 void TextureLayeredEditor::_draw_outline() {
 	const float outline_width = Math::round(EDSCALE);
 	const Rect2 outline_rect = texture_rect->get_rect().grow(outline_width * 0.5);
 	draw_rect(outline_rect, theme_cache.outline_color, false, outline_width);
 }
 
-void TextureLayeredEditor::_make_shaders() {
-	shaders[0].instantiate();
-	shaders[0]->set_code(array_2d_shader);
-
-	shaders[1].instantiate();
-	shaders[1]->set_code(cubemap_shader);
-
-	shaders[2].instantiate();
-	shaders[2]->set_code(cubemap_array_shader);
-
+void TextureLayeredEditor::_make_materials() {
 	for (int i = 0; i < 3; i++) {
 		materials[i].instantiate();
 		materials[i]->set_shader(shaders[i]);
@@ -343,6 +366,23 @@ void TextureLayeredEditor::_texture_rect_update_area() {
 	texture_rect->set_size(Vector2(tex_width, tex_height));
 }
 
+void TextureLayeredEditor::init_shaders() {
+	shaders[0].instantiate();
+	shaders[0]->set_code(array_2d_shader);
+
+	shaders[1].instantiate();
+	shaders[1]->set_code(cubemap_shader);
+
+	shaders[2].instantiate();
+	shaders[2]->set_code(cubemap_array_shader);
+}
+
+void TextureLayeredEditor::finish_shaders() {
+	shaders[0].unref();
+	shaders[1].unref();
+	shaders[2].unref();
+}
+
 void TextureLayeredEditor::edit(Ref<TextureLayered> p_texture) {
 	if (texture.is_valid()) {
 		texture->disconnect_changed(callable_mp(this, &TextureLayeredEditor::_texture_changed));
@@ -351,8 +391,8 @@ void TextureLayeredEditor::edit(Ref<TextureLayered> p_texture) {
 	texture = p_texture;
 
 	if (texture.is_valid()) {
-		if (shaders[0].is_null()) {
-			_make_shaders();
+		if (materials[0].is_null()) {
+			_make_materials();
 		}
 
 		texture->connect_changed(callable_mp(this, &TextureLayeredEditor::_texture_changed));
@@ -420,6 +460,20 @@ TextureLayeredEditor::TextureLayeredEditor() {
 	info->set_anchor(SIDE_TOP, 1);
 
 	add_child(info);
+
+	info_toggle = memnew(Button);
+	info_toggle->set_flat(true);
+	info_toggle->set_tooltip_text(TTRC("Toggle metadata overlay."));
+	info_toggle->set_theme_type_variation("PreviewLightButton");
+	info_toggle->set_modulate(Color(1, 1, 1, 0.8));
+	info_toggle->set_h_grow_direction(GROW_DIRECTION_END);
+	info_toggle->set_v_grow_direction(GROW_DIRECTION_BEGIN);
+	info_toggle->set_anchor(SIDE_LEFT, 0);
+	info_toggle->set_anchor(SIDE_RIGHT, 0);
+	info_toggle->set_anchor(SIDE_BOTTOM, 1);
+	info_toggle->set_anchor(SIDE_TOP, 1);
+	info_toggle->connect(SceneStringName(pressed), callable_mp(this, &TextureLayeredEditor::_toggle_info));
+	add_child(info_toggle);
 }
 
 bool EditorInspectorPluginLayeredTexture::can_handle(Object *p_object) {

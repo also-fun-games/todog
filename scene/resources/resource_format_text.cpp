@@ -31,13 +31,15 @@
 #include "resource_format_text.h"
 
 #include "core/config/project_settings.h"
+#include "core/error/error_macros.h"
 #include "core/io/dir_access.h"
 #include "core/io/missing_resource.h"
+#include "core/object/class_db.h"
 #include "core/object/script_language.h"
 #include "scene/property_utils.h"
 
-void ResourceLoaderText::_printerr() {
-	ERR_PRINT(vformat("%s:%d - Parse Error: %s.", res_path, lines, error_text));
+String ResourceLoaderText::_get_error_string() {
+	return vformat("%s:%d - Parse Error: %s.", res_path, lines, error_text);
 }
 
 Ref<Resource> ResourceLoaderText::get_resource() {
@@ -150,7 +152,7 @@ Error ResourceLoaderText::_parse_ext_resource(VariantParser::Stream *p_stream, R
 					if (ResourceLoader::get_abort_on_missing_resources()) {
 						error = ERR_FILE_MISSING_DEPENDENCIES;
 						error_text = "[ext_resource] referenced non-existent resource at: " + path;
-						_printerr();
+						ERR_PRINT(_get_error_string());
 						err = error;
 					} else {
 						ResourceLoader::notify_dependency_error(local_path, path, type);
@@ -194,16 +196,27 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 			int name = -1;
 			int instance = -1;
 			int index = -1;
-			//int base_scene=-1;
+			int unique_id = Node::UNIQUE_SCENE_ID_UNASSIGNED;
 
 			if (next_tag.fields.has("name")) {
 				name = packed_scene->get_state()->add_name(next_tag.fields["name"]);
+			} else {
+				error = ERR_FILE_CORRUPT;
+				error_text = "Missing 'name' field from node tag";
+				ERR_FAIL_V_MSG(Ref<PackedScene>(), _get_error_string());
 			}
 
 			if (next_tag.fields.has("parent")) {
 				NodePath np = next_tag.fields["parent"];
-				np.prepend_period(); //compatible to how it manages paths internally
-				parent = packed_scene->get_state()->add_node_path(np);
+				np.prepend_period();
+				PackedInt32Array np_id;
+				if (next_tag.fields.has("parent_id_path")) {
+					np_id = next_tag.fields["parent_id_path"];
+				}
+				parent = packed_scene->get_state()->add_node_path(np, np_id);
+			}
+			if (next_tag.fields.has("unique_id")) {
+				unique_id = next_tag.fields["unique_id"];
 			}
 
 			if (next_tag.fields.has("type")) {
@@ -238,15 +251,18 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 				if (packed_scene->get_state()->get_node_count() == 0) {
 					error = ERR_FILE_CORRUPT;
 					error_text = "Instance Placeholder can't be used for inheritance";
-					_printerr();
-					return Ref<PackedScene>();
+					ERR_FAIL_V_MSG(Ref<PackedScene>(), _get_error_string());
 				}
 
 				instance = path_v | SceneState::FLAG_INSTANCE_IS_PLACEHOLDER;
 			}
 
 			if (next_tag.fields.has("owner")) {
-				owner = packed_scene->get_state()->add_node_path(next_tag.fields["owner"]);
+				PackedInt32Array np_id;
+				if (next_tag.fields.has("owner_uid_path")) {
+					np_id = next_tag.fields["owner_uid_path"];
+				}
+				owner = packed_scene->get_state()->add_node_path(next_tag.fields["owner"], np_id);
 			} else {
 				if (parent != -1 && !(type == SceneState::TYPE_INSTANTIATED && instance == -1)) {
 					owner = 0; //if no owner, owner is root
@@ -257,7 +273,7 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 				index = next_tag.fields["index"];
 			}
 
-			int node_id = packed_scene->get_state()->add_node(parent, owner, type, name, instance, index);
+			int node_id = packed_scene->get_state()->add_node(parent, owner, type, name, instance, index, unique_id);
 
 			if (next_tag.fields.has("groups")) {
 				Array groups = next_tag.fields["groups"];
@@ -272,16 +288,15 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 
 				error = VariantParser::parse_tag_assign_eof(&stream, lines, error_text, next_tag, assign, value, &parser);
 
-				if (error) {
-					if (error == ERR_FILE_MISSING_DEPENDENCIES) {
-						// Resource loading error, just skip it.
-					} else if (error != ERR_FILE_EOF) {
-						ERR_PRINT(vformat("Parse Error: %s. [Resource file %s:%d]", error_names[error], res_path, lines));
-						return Ref<PackedScene>();
-					} else {
-						error = OK;
-						return packed_scene;
-					}
+				// ERR_FILE_MISSING_DEPENDENCIES = Resource loading error, just skip it.
+				if (error && error != ERR_FILE_MISSING_DEPENDENCIES) {
+					ERR_FAIL_COND_V_MSG(
+							error != ERR_FILE_EOF,
+							Ref<PackedScene>(),
+							vformat("Parse Error: %s. [Resource file %s:%d]", error_names[error], res_path, lines));
+
+					error = OK;
+					return packed_scene;
 				}
 
 				if (!assign.is_empty()) {
@@ -297,26 +312,26 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 		} else if (next_tag.name == "connection") {
 			if (!next_tag.fields.has("from")) {
 				error = ERR_FILE_CORRUPT;
-				error_text = "missing 'from' field from connection tag";
-				return Ref<PackedScene>();
+				error_text = "Missing 'from' field from connection tag";
+				ERR_FAIL_V_MSG(Ref<PackedScene>(), _get_error_string());
 			}
 
 			if (!next_tag.fields.has("to")) {
 				error = ERR_FILE_CORRUPT;
-				error_text = "missing 'to' field from connection tag";
-				return Ref<PackedScene>();
+				error_text = "Missing 'to' field from connection tag";
+				ERR_FAIL_V_MSG(Ref<PackedScene>(), _get_error_string());
 			}
 
 			if (!next_tag.fields.has("signal")) {
 				error = ERR_FILE_CORRUPT;
-				error_text = "missing 'signal' field from connection tag";
-				return Ref<PackedScene>();
+				error_text = "Missing 'signal' field from connection tag";
+				ERR_FAIL_V_MSG(Ref<PackedScene>(), _get_error_string());
 			}
 
 			if (!next_tag.fields.has("method")) {
 				error = ERR_FILE_CORRUPT;
-				error_text = "missing 'method' field from connection tag";
-				return Ref<PackedScene>();
+				error_text = "Missing 'method' field from connection tag";
+				ERR_FAIL_V_MSG(Ref<PackedScene>(), _get_error_string());
 			}
 
 			NodePath from = next_tag.fields["from"];
@@ -326,6 +341,16 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 			int flags = Object::CONNECT_PERSIST;
 			int unbinds = 0;
 			Array binds;
+
+			PackedInt32Array from_id;
+			if (next_tag.fields.has("from_uid_path")) {
+				from_id = next_tag.fields["from_uid_path"];
+			}
+
+			PackedInt32Array to_id;
+			if (next_tag.fields.has("to_uid_path")) {
+				to_id = next_tag.fields["to_uid_path"];
+			}
 
 			if (next_tag.fields.has("flags")) {
 				flags = next_tag.fields["flags"];
@@ -345,8 +370,8 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 			}
 
 			packed_scene->get_state()->add_connection(
-					packed_scene->get_state()->add_node_path(from.simplified()),
-					packed_scene->get_state()->add_node_path(to.simplified()),
+					packed_scene->get_state()->add_node_path(from.simplified(), from_id),
+					packed_scene->get_state()->add_node_path(to.simplified(), to_id),
 					packed_scene->get_state()->add_name(signal),
 					packed_scene->get_state()->add_name(method),
 					flags,
@@ -356,20 +381,15 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 			error = VariantParser::parse_tag(&stream, lines, error_text, next_tag, &parser);
 
 			if (error) {
-				if (error != ERR_FILE_EOF) {
-					_printerr();
-					return Ref<PackedScene>();
-				} else {
-					error = OK;
-					return packed_scene;
-				}
+				ERR_FAIL_COND_V_MSG(error != ERR_FILE_EOF, Ref<PackedScene>(), _get_error_string());
+				error = OK;
+				return packed_scene;
 			}
 		} else if (next_tag.name == "editable") {
 			if (!next_tag.fields.has("path")) {
 				error = ERR_FILE_CORRUPT;
 				error_text = "Missing 'path' field from editable tag";
-				_printerr();
-				return Ref<PackedScene>();
+				ERR_FAIL_V_MSG(Ref<PackedScene>(), _get_error_string());
 			}
 
 			NodePath path = next_tag.fields["path"];
@@ -379,19 +399,43 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 			error = VariantParser::parse_tag(&stream, lines, error_text, next_tag, &parser);
 
 			if (error) {
-				if (error != ERR_FILE_EOF) {
-					_printerr();
-					return Ref<PackedScene>();
-				} else {
-					error = OK;
-					return packed_scene;
-				}
+				ERR_FAIL_COND_V_MSG(error != ERR_FILE_EOF, Ref<PackedScene>(), _get_error_string());
+				error = OK;
+				return packed_scene;
 			}
 		} else {
 			error = ERR_FILE_CORRUPT;
 			error_text = vformat("Unknown tag '%s' in file", next_tag.name);
-			_printerr();
-			return Ref<PackedScene>();
+			ERR_FAIL_V_MSG(Ref<PackedScene>(), _get_error_string());
+		}
+	}
+}
+
+void ResourceLoaderText::_count_resources() {
+	Ref<FileAccess> scan_f = FileAccess::open(f->get_path(), FileAccess::READ);
+	if (scan_f.is_null()) {
+		return;
+	}
+
+	resources_total = 0;
+	resource_current = 0;
+
+	bool has_main_resource = false;
+	while (!scan_f->eof_reached()) {
+		String line = scan_f->get_line().strip_edges();
+
+		// Only count resources that contribute to progress
+		// (ext_resources are loaded asynchronously and don't count).
+		// Note: nodes are all parsed together as part of the main resource (PackedScene),
+		// so they only contribute 1 to the progress count, not one per node.
+		if (line.begins_with("[sub_resource ")) {
+			resources_total++;
+		} else if (line.begins_with("[resource]") || line.begins_with("[node ")) {
+			// Main resource or scene with nodes - only count once.
+			if (!has_main_resource) {
+				resources_total++;
+				has_main_resource = true;
+			}
 		}
 	}
 }
@@ -399,6 +443,10 @@ Ref<PackedScene> ResourceLoaderText::_parse_node_tag(VariantParser::ResourcePars
 Error ResourceLoaderText::load() {
 	if (error != OK) {
 		return error;
+	}
+
+	if (progress) {
+		_count_resources();
 	}
 
 	while (true) {
@@ -409,22 +457,19 @@ Error ResourceLoaderText::load() {
 		if (!next_tag.fields.has("path")) {
 			error = ERR_FILE_CORRUPT;
 			error_text = "Missing 'path' in external resource tag";
-			_printerr();
-			return error;
+			ERR_FAIL_V_MSG(error, _get_error_string());
 		}
 
 		if (!next_tag.fields.has("type")) {
 			error = ERR_FILE_CORRUPT;
 			error_text = "Missing 'type' in external resource tag";
-			_printerr();
-			return error;
+			ERR_FAIL_V_MSG(error, _get_error_string());
 		}
 
 		if (!next_tag.fields.has("id")) {
 			error = ERR_FILE_CORRUPT;
 			error_text = "Missing 'id' in external resource tag";
-			_printerr();
-			return error;
+			ERR_FAIL_V_MSG(error, _get_error_string());
 		}
 
 		String path = next_tag.fields["path"];
@@ -465,8 +510,7 @@ Error ResourceLoaderText::load() {
 			if (ResourceLoader::get_abort_on_missing_resources()) {
 				error = ERR_FILE_CORRUPT;
 				error_text = "[ext_resource] referenced non-existent resource at: " + path;
-				_printerr();
-				return error;
+				ERR_FAIL_V_MSG(error, _get_error_string());
 			} else {
 				ResourceLoader::notify_dependency_error(local_path, path, type);
 			}
@@ -474,12 +518,7 @@ Error ResourceLoaderText::load() {
 
 		error = VariantParser::parse_tag(&stream, lines, error_text, next_tag, &rp);
 
-		if (error) {
-			_printerr();
-			return error;
-		}
-
-		resource_current++;
+		ERR_FAIL_COND_V_MSG(error, error, _get_error_string());
 	}
 
 #ifdef TOOLS_ENABLED
@@ -489,10 +528,6 @@ Error ResourceLoaderText::load() {
 	}
 #endif
 
-	//these are the ones that count
-	resources_total -= resource_current;
-	resource_current = 0;
-
 	while (true) {
 		if (next_tag.name != "sub_resource") {
 			break;
@@ -501,23 +536,19 @@ Error ResourceLoaderText::load() {
 		if (!next_tag.fields.has("type")) {
 			error = ERR_FILE_CORRUPT;
 			error_text = "Missing 'type' in external resource tag";
-			_printerr();
-			return error;
+			ERR_FAIL_V_MSG(error, _get_error_string());
 		}
 
 		if (!next_tag.fields.has("id")) {
 			error = ERR_FILE_CORRUPT;
 			error_text = "Missing 'id' in external resource tag";
-			_printerr();
-			return error;
+			ERR_FAIL_V_MSG(error, _get_error_string());
 		}
 
 		String type = next_tag.fields["type"];
 		String id = next_tag.fields["id"];
 
 		String path = local_path + "::" + id;
-
-		//bool exists=ResourceCache::has(path);
 
 		Ref<Resource> res;
 		bool do_assign = false;
@@ -532,7 +563,7 @@ Error ResourceLoaderText::load() {
 			}
 		}
 
-		MissingResource *missing_resource = nullptr;
+		Ref<MissingResource> missing_resource;
 
 		if (res.is_null()) { //not reuse
 			Ref<Resource> cache = ResourceCache::get_ref(path);
@@ -548,10 +579,10 @@ Error ResourceLoaderText::load() {
 						missing_resource = memnew(MissingResource);
 						missing_resource->set_original_class(type);
 						missing_resource->set_recording_properties(true);
-						obj = missing_resource;
+						obj = missing_resource.ptr();
 					} else {
 						error_text = vformat("Can't create sub resource of type '%s'", type);
-						_printerr();
+						ERR_PRINT(_get_error_string());
 						error = ERR_FILE_CORRUPT;
 						return error;
 					}
@@ -560,7 +591,7 @@ Error ResourceLoaderText::load() {
 				Resource *r = Object::cast_to<Resource>(obj);
 				if (!r) {
 					error_text = vformat("Can't create sub resource of type '%s' as it's not a resource type", type);
-					_printerr();
+					ERR_PRINT(_get_error_string());
 					error = ERR_FILE_CORRUPT;
 					return error;
 				}
@@ -594,16 +625,13 @@ Error ResourceLoaderText::load() {
 
 			error = VariantParser::parse_tag_assign_eof(&stream, lines, error_text, next_tag, assign, value, &rp);
 
-			if (error) {
-				_printerr();
-				return error;
-			}
+			ERR_FAIL_COND_V_MSG(error, error, _get_error_string());
 
 			if (!assign.is_empty()) {
 				if (do_assign) {
 					bool set_valid = true;
 
-					if (value.get_type() == Variant::OBJECT && missing_resource == nullptr && ResourceLoader::is_creating_missing_resources_if_class_unavailable_enabled()) {
+					if (value.get_type() == Variant::OBJECT && missing_resource.is_null() && ResourceLoader::is_creating_missing_resources_if_class_unavailable_enabled()) {
 						// If the property being set is a missing resource (and the parent is not),
 						// then setting it will most likely not work.
 						// Instead, save it as metadata.
@@ -622,7 +650,7 @@ Error ResourceLoaderText::load() {
 						if (is_get_valid && get_value.get_type() == Variant::ARRAY) {
 							Array get_array = get_value;
 							if (!set_array.is_same_typed(get_array)) {
-								value = Array(set_array, get_array.get_typed_builtin(), get_array.get_typed_class_name(), get_array.get_typed_script());
+								value = Array(set_array, get_array.get_element_type());
 							}
 						}
 					}
@@ -634,8 +662,7 @@ Error ResourceLoaderText::load() {
 						if (is_get_valid && get_value.get_type() == Variant::DICTIONARY) {
 							Dictionary get_dict = get_value;
 							if (!set_dict.is_same_typed(get_dict)) {
-								value = Dictionary(set_dict, get_dict.get_typed_key_builtin(), get_dict.get_typed_key_class_name(), get_dict.get_typed_key_script(),
-										get_dict.get_typed_value_builtin(), get_dict.get_typed_value_class_name(), get_dict.get_typed_value_script());
+								value = Dictionary(set_dict, get_dict.get_key_type(), get_dict.get_value_type());
 							}
 						}
 					}
@@ -651,12 +678,11 @@ Error ResourceLoaderText::load() {
 			} else {
 				error = ERR_FILE_CORRUPT;
 				error_text = "Premature end of file while parsing [sub_resource]";
-				_printerr();
-				return error;
+				ERR_FAIL_V_MSG(error, _get_error_string());
 			}
 		}
 
-		if (missing_resource) {
+		if (missing_resource.is_valid()) {
 			missing_resource->set_recording_properties(false);
 		}
 
@@ -672,12 +698,12 @@ Error ResourceLoaderText::load() {
 
 		if (is_scene) {
 			error_text = "Unexpected 'resource' tag in a scene file";
-			_printerr();
+			ERR_PRINT(_get_error_string());
 			error = ERR_FILE_CORRUPT;
 			return error;
 		}
 
-		MissingResource *missing_resource = nullptr;
+		Ref<MissingResource> missing_resource;
 
 		resource = ResourceLoader::get_resource_ref_override(local_path);
 		if (resource.is_null()) {
@@ -694,10 +720,10 @@ Error ResourceLoaderText::load() {
 						missing_resource = memnew(MissingResource);
 						missing_resource->set_original_class(res_type);
 						missing_resource->set_recording_properties(true);
-						obj = missing_resource;
+						obj = missing_resource.ptr();
 					} else {
 						error_text = vformat("Can't create sub resource of type '%s'", res_type);
-						_printerr();
+						ERR_PRINT(_get_error_string());
 						error = ERR_FILE_CORRUPT;
 						return error;
 					}
@@ -706,7 +732,7 @@ Error ResourceLoaderText::load() {
 				Resource *r = Object::cast_to<Resource>(obj);
 				if (!r) {
 					error_text = vformat("Can't create sub resource of type '%s' as it's not a resource type", res_type);
-					_printerr();
+					ERR_PRINT(_get_error_string());
 					error = ERR_FILE_CORRUPT;
 					return error;
 				}
@@ -725,7 +751,7 @@ Error ResourceLoaderText::load() {
 
 			if (error) {
 				if (error != ERR_FILE_EOF) {
-					_printerr();
+					ERR_PRINT(_get_error_string());
 					return error;
 				}
 				// EOF, Done parsing.
@@ -744,7 +770,7 @@ Error ResourceLoaderText::load() {
 			if (!assign.is_empty()) {
 				bool set_valid = true;
 
-				if (value.get_type() == Variant::OBJECT && missing_resource == nullptr && ResourceLoader::is_creating_missing_resources_if_class_unavailable_enabled()) {
+				if (value.get_type() == Variant::OBJECT && missing_resource.is_null() && ResourceLoader::is_creating_missing_resources_if_class_unavailable_enabled()) {
 					// If the property being set is a missing resource (and the parent is not),
 					// then setting it will most likely not work.
 					// Instead, save it as metadata.
@@ -763,7 +789,7 @@ Error ResourceLoaderText::load() {
 					if (is_get_valid && get_value.get_type() == Variant::ARRAY) {
 						Array get_array = get_value;
 						if (!set_array.is_same_typed(get_array)) {
-							value = Array(set_array, get_array.get_typed_builtin(), get_array.get_typed_class_name(), get_array.get_typed_script());
+							value = Array(set_array, get_array.get_element_type());
 						}
 					}
 				}
@@ -775,8 +801,7 @@ Error ResourceLoaderText::load() {
 					if (is_get_valid && get_value.get_type() == Variant::DICTIONARY) {
 						Dictionary get_dict = get_value;
 						if (!set_dict.is_same_typed(get_dict)) {
-							value = Dictionary(set_dict, get_dict.get_typed_key_builtin(), get_dict.get_typed_key_class_name(), get_dict.get_typed_key_script(),
-									get_dict.get_typed_value_builtin(), get_dict.get_typed_value_class_name(), get_dict.get_typed_value_script());
+							value = Dictionary(set_dict, get_dict.get_key_type(), get_dict.get_value_type());
 						}
 					}
 				}
@@ -788,8 +813,7 @@ Error ResourceLoaderText::load() {
 			} else if (!next_tag.name.is_empty()) {
 				error = ERR_FILE_CORRUPT;
 				error_text = "Extra tag found when parsing main resource file";
-				_printerr();
-				return error;
+				ERR_FAIL_V_MSG(error, _get_error_string());
 			} else {
 				break;
 			}
@@ -801,7 +825,7 @@ Error ResourceLoaderText::load() {
 			*progress = resource_current / float(resources_total);
 		}
 
-		if (missing_resource) {
+		if (missing_resource.is_valid()) {
 			missing_resource->set_recording_properties(false);
 		}
 
@@ -819,7 +843,7 @@ Error ResourceLoaderText::load() {
 	if (next_tag.name == "node") {
 		if (!is_scene) {
 			error_text = "Unexpected 'node' tag in a resource file";
-			_printerr();
+			ERR_PRINT(_get_error_string());
 			error = ERR_FILE_CORRUPT;
 			return error;
 		}
@@ -851,7 +875,7 @@ Error ResourceLoaderText::load() {
 		return error;
 	} else {
 		error_text = vformat("Unknown tag '%s' in file", next_tag.name);
-		_printerr();
+		ERR_PRINT(_get_error_string());
 		error = ERR_FILE_CORRUPT;
 		return error;
 	}
@@ -881,14 +905,14 @@ void ResourceLoaderText::get_dependencies(Ref<FileAccess> p_f, List<String> *p_d
 		if (!next_tag.fields.has("type")) {
 			error = ERR_FILE_CORRUPT;
 			error_text = "Missing 'type' in external resource tag";
-			_printerr();
+			ERR_PRINT(_get_error_string());
 			return;
 		}
 
 		if (!next_tag.fields.has("id")) {
 			error = ERR_FILE_CORRUPT;
 			error_text = "Missing 'id' in external resource tag";
-			_printerr();
+			ERR_PRINT(_get_error_string());
 			return;
 		}
 
@@ -930,7 +954,7 @@ void ResourceLoaderText::get_dependencies(Ref<FileAccess> p_f, List<String> *p_d
 		if (err) {
 			print_line(error_text + " - " + itos(lines));
 			error_text = "Unexpected end of file";
-			_printerr();
+			ERR_PRINT(_get_error_string());
 			error = ERR_FILE_CORRUPT;
 			return;
 		}
@@ -954,6 +978,7 @@ Error ResourceLoaderText::rename_dependencies(Ref<FileAccess> p_f, const String 
 
 		if (err != OK) {
 			error = ERR_FILE_CORRUPT;
+			ERR_PRINT(_get_error_string());
 			ERR_FAIL_V(error);
 		}
 
@@ -979,13 +1004,13 @@ Error ResourceLoaderText::rename_dependencies(Ref<FileAccess> p_f, const String 
 				}
 
 				if (is_scene) {
-					fw->store_line("[gd_scene load_steps=" + itos(resources_total) + " format=" + itos(format_version) + uid_text + "]\n");
+					fw->store_line("[gd_scene format=" + itos(format_version) + uid_text + "]\n");
 				} else {
 					String script_res_text;
 					if (!script_class.is_empty()) {
 						script_res_text = "script_class=\"" + script_class + "\" ";
 					}
-					fw->store_line("[gd_resource type=\"" + res_type + "\" " + script_res_text + "load_steps=" + itos(resources_total) + " format=" + itos(format_version) + uid_text + "]\n");
+					fw->store_line("[gd_resource type=\"" + res_type + "\" " + script_res_text + "format=" + itos(format_version) + uid_text + "]\n");
 				}
 			}
 
@@ -1073,25 +1098,31 @@ void ResourceLoaderText::open(Ref<FileAccess> p_f, bool p_skip_first_tag) {
 	lines = 1;
 	f = p_f;
 
+	// Skip UTF-8 BOM.
+	{
+		uint64_t pos = f->get_position();
+		if (pos == 0 && f->get_length() > 3) {
+			uint8_t bom[3] = {};
+			if (f->get_buffer(&bom[0], 3) != 3 || bom[0] != 0xef || bom[1] != 0xbb || bom[2] != 0xbf) {
+				f->seek(pos); // Wasn't a BOM; reset position.
+			}
+		}
+	}
+
 	stream.f = f;
 	is_scene = false;
 	ignore_resource_parsing = false;
-	resource_current = 0;
 
 	VariantParser::Tag tag;
-	Error err = VariantParser::parse_tag(&stream, lines, error_text, tag);
+	error = VariantParser::parse_tag(&stream, lines, error_text, tag);
 
-	if (err) {
-		error = err;
-		_printerr();
-		return;
-	}
+	ERR_FAIL_COND_MSG(error, _get_error_string());
 
 	if (tag.fields.has("format")) {
 		format_version = tag.fields["format"];
 		if (format_version > FORMAT_VERSION) {
 			error_text = "Saved with newer format version";
-			_printerr();
+			ERR_PRINT(_get_error_string());
 			error = ERR_FILE_UNRECOGNIZED;
 			return;
 		}
@@ -1105,7 +1136,7 @@ void ResourceLoaderText::open(Ref<FileAccess> p_f, bool p_skip_first_tag) {
 	} else if (tag.name == "gd_resource") {
 		if (!tag.fields.has("type")) {
 			error_text = "Missing 'type' field in 'gd_resource' tag";
-			_printerr();
+			ERR_PRINT(_get_error_string());
 			error = ERR_PARSE_ERROR;
 			return;
 		}
@@ -1118,7 +1149,7 @@ void ResourceLoaderText::open(Ref<FileAccess> p_f, bool p_skip_first_tag) {
 
 	} else {
 		error_text = vformat("Unrecognized file type '%s'", tag.name);
-		_printerr();
+		ERR_PRINT(_get_error_string());
 		error = ERR_PARSE_ERROR;
 		return;
 	}
@@ -1129,18 +1160,12 @@ void ResourceLoaderText::open(Ref<FileAccess> p_f, bool p_skip_first_tag) {
 		res_uid = ResourceUID::INVALID_ID;
 	}
 
-	if (tag.fields.has("load_steps")) {
-		resources_total = tag.fields["load_steps"];
-	} else {
-		resources_total = 0;
-	}
-
 	if (!p_skip_first_tag) {
-		err = VariantParser::parse_tag(&stream, lines, error_text, next_tag, &rp);
+		error = VariantParser::parse_tag(&stream, lines, error_text, next_tag, &rp);
 
-		if (err) {
+		if (error) {
 			error_text = "Unexpected end of file";
-			_printerr();
+			ERR_PRINT(_get_error_string());
 			error = ERR_FILE_CORRUPT;
 		}
 	}
@@ -1167,10 +1192,7 @@ Error ResourceLoaderText::get_classes_used(HashSet<StringName> *r_classes) {
 	while (next_tag.name == "ext_resource") {
 		error = VariantParser::parse_tag(&stream, lines, error_text, next_tag, &rp_new);
 
-		if (error) {
-			_printerr();
-			return error;
-		}
+		ERR_FAIL_COND_V_MSG(error, error, _get_error_string());
 	}
 
 	while (next_tag.name == "sub_resource" || next_tag.name == "resource") {
@@ -1178,8 +1200,7 @@ Error ResourceLoaderText::get_classes_used(HashSet<StringName> *r_classes) {
 			if (!next_tag.fields.has("type")) {
 				error = ERR_FILE_CORRUPT;
 				error_text = "Missing 'type' in external resource tag";
-				_printerr();
-				return error;
+				ERR_FAIL_V_MSG(error, _get_error_string());
 			}
 
 			r_classes->insert(next_tag.fields["type"]);
@@ -1195,12 +1216,9 @@ Error ResourceLoaderText::get_classes_used(HashSet<StringName> *r_classes) {
 			error = VariantParser::parse_tag_assign_eof(&stream, lines, error_text, next_tag, assign, value, &rp_new);
 
 			if (error) {
-				if (error == ERR_FILE_EOF) {
-					return OK;
-				}
+				ERR_FAIL_COND_V_MSG(error != ERR_FILE_EOF, error, _get_error_string());
 
-				_printerr();
-				return error;
+				return OK;
 			}
 
 			if (!assign.is_empty()) {
@@ -1211,8 +1229,7 @@ Error ResourceLoaderText::get_classes_used(HashSet<StringName> *r_classes) {
 			} else {
 				error = ERR_FILE_CORRUPT;
 				error_text = "Premature end of file while parsing [sub_resource]";
-				_printerr();
-				return error;
+				ERR_FAIL_V_MSG(error, _get_error_string());
 			}
 		}
 	}
@@ -1223,8 +1240,7 @@ Error ResourceLoaderText::get_classes_used(HashSet<StringName> *r_classes) {
 		if (!is_scene) {
 			error = ERR_FILE_CORRUPT;
 			error_text = "Unexpected 'node' tag in a resource file";
-			_printerr();
-			return error;
+			ERR_FAIL_V_MSG(error, _get_error_string());
 		}
 
 		if (next_tag.fields.has("type")) {
@@ -1237,15 +1253,11 @@ Error ResourceLoaderText::get_classes_used(HashSet<StringName> *r_classes) {
 
 			error = VariantParser::parse_tag_assign_eof(&stream, lines, error_text, next_tag, assign, value, &rp_new);
 
-			if (error) {
-				if (error == ERR_FILE_MISSING_DEPENDENCIES) {
-					// Resource loading error, just skip it.
-				} else if (error != ERR_FILE_EOF) {
-					_printerr();
-					return error;
-				} else {
-					return OK;
-				}
+			// ERR_FILE_MISSING_DEPENDENCIES = Resource loading error, just skip it.
+			if (error && error != ERR_FILE_MISSING_DEPENDENCIES) {
+				ERR_FAIL_COND_V_MSG(error != ERR_FILE_EOF, error, _get_error_string());
+
+				return OK;
 			}
 
 			if (!assign.is_empty()) {
@@ -1256,8 +1268,7 @@ Error ResourceLoaderText::get_classes_used(HashSet<StringName> *r_classes) {
 			} else {
 				error = ERR_FILE_CORRUPT;
 				error_text = "Premature end of file while parsing [sub_resource]";
-				_printerr();
-				return error;
+				ERR_FAIL_V_MSG(error, _get_error_string());
 			}
 		}
 	}
@@ -1278,17 +1289,13 @@ String ResourceLoaderText::recognize_script_class(Ref<FileAccess> p_f) {
 	VariantParser::Tag tag;
 	Error err = VariantParser::parse_tag(&stream, lines, error_text, tag);
 
-	if (err) {
-		_printerr();
-		return "";
-	}
+	ERR_FAIL_COND_V_MSG(err, "", _get_error_string());
 
 	if (tag.fields.has("format")) {
 		int fmt = tag.fields["format"];
 		if (fmt > FORMAT_VERSION) {
 			error_text = "Saved with newer format version";
-			_printerr();
-			return "";
+			ERR_FAIL_V_MSG("", _get_error_string());
 		}
 	}
 
@@ -1316,17 +1323,13 @@ String ResourceLoaderText::recognize(Ref<FileAccess> p_f) {
 	VariantParser::Tag tag;
 	Error err = VariantParser::parse_tag(&stream, lines, error_text, tag);
 
-	if (err) {
-		_printerr();
-		return "";
-	}
+	ERR_FAIL_COND_V_MSG(err, "", _get_error_string());
 
 	if (tag.fields.has("format")) {
 		int fmt = tag.fields["format"];
 		if (fmt > FORMAT_VERSION) {
 			error_text = "Saved with newer format version";
-			_printerr();
-			return "";
+			ERR_FAIL_V_MSG("", _get_error_string());
 		}
 	}
 
@@ -1340,8 +1343,7 @@ String ResourceLoaderText::recognize(Ref<FileAccess> p_f) {
 
 	if (!tag.fields.has("type")) {
 		error_text = "Missing 'type' field in 'gd_resource' tag";
-		_printerr();
-		return "";
+		ERR_FAIL_V_MSG("", _get_error_string());
 	}
 
 	return tag.fields["type"];
@@ -1360,10 +1362,7 @@ ResourceUID::ID ResourceLoaderText::get_uid(Ref<FileAccess> p_f) {
 	VariantParser::Tag tag;
 	Error err = VariantParser::parse_tag(&stream, lines, error_text, tag);
 
-	if (err) {
-		_printerr();
-		return ResourceUID::INVALID_ID;
-	}
+	ERR_FAIL_COND_V_MSG(err, ResourceUID::INVALID_ID, _get_error_string());
 
 	if (tag.fields.has("uid")) { //field is optional
 		String uidt = tag.fields["uid"];
@@ -1466,7 +1465,7 @@ void ResourceFormatLoaderText::get_classes_used(const String &p_path, HashSet<St
 }
 
 String ResourceFormatLoaderText::get_resource_type(const String &p_path) const {
-	String ext = p_path.get_extension().to_lower();
+	const String ext = p_path.get_extension().to_lower();
 	if (ext == "tscn") {
 		return "PackedScene";
 	} else if (ext != "tres") {
@@ -1488,8 +1487,7 @@ String ResourceFormatLoaderText::get_resource_type(const String &p_path) const {
 }
 
 String ResourceFormatLoaderText::get_resource_script_class(const String &p_path) const {
-	String ext = p_path.get_extension().to_lower();
-	if (ext != "tres") {
+	if (!p_path.has_extension("tres")) {
 		return String();
 	}
 
@@ -1507,8 +1505,7 @@ String ResourceFormatLoaderText::get_resource_script_class(const String &p_path)
 }
 
 ResourceUID::ID ResourceFormatLoaderText::get_resource_uid(const String &p_path) const {
-	String ext = p_path.get_extension().to_lower();
-
+	const String ext = p_path.get_extension().to_lower();
 	if (ext != "tscn" && ext != "tres") {
 		return ResourceUID::INVALID_ID;
 	}
@@ -1754,11 +1751,6 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 			}
 		}
 
-		int load_steps = saved_resources.size() + external_resources.size();
-
-		if (load_steps > 1) {
-			title += "load_steps=" + itos(load_steps) + " ";
-		}
 		title += "format=" + itos(use_compat ? ResourceLoaderText::FORMAT_VERSION_COMPAT : ResourceLoaderText::FORMAT_VERSION) + "";
 
 		ResourceUID::ID uid = ResourceSaver::get_resource_id_for_path(local_path, true);
@@ -1946,7 +1938,7 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 				}
 
 				String vars;
-				VariantWriter::write_to_string(value, vars, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(value, vars, true, _write_resources, this, use_compat);
 				f->store_string(name.property_name_encode() + " = " + vars + "\n");
 			}
 		}
@@ -1963,7 +1955,10 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 			StringName type = state->get_node_type(i);
 			StringName name = state->get_node_name(i);
 			int index = state->get_node_index(i);
-			NodePath path = state->get_node_path(i, true);
+			int unique_id = state->get_node_unique_id(i);
+			NodePath parent_path = state->get_node_path(i, true);
+			PackedInt32Array parent_id_path = state->get_node_parent_id_path(i);
+			PackedInt32Array owner_id_path = state->get_node_owner_id_path(i);
 			NodePath owner = state->get_node_owner_path(i);
 			Ref<PackedScene> instance = state->get_node_instance(i);
 			String instance_placeholder = state->get_node_instance_placeholder(i);
@@ -1975,14 +1970,25 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 			if (type != StringName()) {
 				header += " type=\"" + String(type) + "\"";
 			}
-			if (path != NodePath()) {
-				header += " parent=\"" + String(path.simplified()).c_escape() + "\"";
+			if (parent_path != NodePath()) {
+				header += " parent=\"" + String(parent_path.simplified()).c_escape() + "\"";
+				if (parent_id_path.size()) {
+					header += " parent_id_path=" + Variant(parent_id_path).get_construct_string();
+				}
 			}
+
 			if (owner != NodePath() && owner != NodePath(".")) {
 				header += " owner=\"" + String(owner.simplified()).c_escape() + "\"";
+				if (owner_id_path.size()) {
+					header += " owner_uid_path=" + Variant(owner_id_path).get_construct_string();
+				}
 			}
 			if (index >= 0) {
 				header += " index=\"" + itos(index) + "\"";
+			}
+
+			if (unique_id != Node::UNIQUE_SCENE_ID_UNASSIGNED) {
+				header += " unique_id=" + itos(unique_id) + "";
 			}
 
 			if (deferred_node_paths.size()) {
@@ -2010,14 +2016,14 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 			if (!instance_placeholder.is_empty()) {
 				String vars;
 				f->store_string(" instance_placeholder=");
-				VariantWriter::write_to_string(instance_placeholder, vars, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(instance_placeholder, vars, true, _write_resources, this, use_compat);
 				f->store_string(vars);
 			}
 
 			if (instance.is_valid()) {
 				String vars;
 				f->store_string(" instance=");
-				VariantWriter::write_to_string(instance, vars, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(instance, vars, true, _write_resources, this, use_compat);
 				f->store_string(vars);
 			}
 
@@ -2025,7 +2031,7 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 
 			for (int j = 0; j < state->get_node_property_count(i); j++) {
 				String vars;
-				VariantWriter::write_to_string(state->get_node_property_value(i, j), vars, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(state->get_node_property_value(i, j), vars, true, _write_resources, this, use_compat);
 
 				f->store_string(String(state->get_node_property_name(i, j)).property_name_encode() + " = " + vars + "\n");
 			}
@@ -2050,6 +2056,20 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 				connstr += " flags=" + itos(flags);
 			}
 
+			{
+				PackedInt32Array from_idp = state->get_connection_source_id_path(i);
+				if (from_idp.size()) {
+					connstr += " from_uid_path=" + Variant(from_idp).get_construct_string();
+				}
+			}
+
+			{
+				PackedInt32Array to_idp = state->get_connection_target_id_path(i);
+				if (to_idp.size()) {
+					connstr += " to_uid_path=" + Variant(to_idp).get_construct_string();
+				}
+			}
+
 			int unbinds = state->get_connection_unbinds(i);
 			if (unbinds > 0) {
 				connstr += " unbinds=" + itos(unbinds);
@@ -2059,7 +2079,7 @@ Error ResourceFormatSaverTextInstance::save(const String &p_path, const Ref<Reso
 			f->store_string(connstr);
 			if (binds.size()) {
 				String vars;
-				VariantWriter::write_to_string(binds, vars, _write_resources, this, use_compat);
+				VariantWriter::write_to_string(binds, vars, true, _write_resources, this, use_compat);
 				f->store_string(" binds= " + vars);
 			}
 
@@ -2091,14 +2111,14 @@ Error ResourceLoaderText::set_uid(Ref<FileAccess> p_f, ResourceUID::ID p_uid) {
 
 	fw = FileAccess::open(local_path + ".uidren", FileAccess::WRITE);
 	if (is_scene) {
-		fw->store_string("[gd_scene load_steps=" + itos(resources_total) + " format=" + itos(format_version) + " uid=\"" + ResourceUID::get_singleton()->id_to_text(p_uid) + "\"]");
+		fw->store_string("[gd_scene format=" + itos(format_version) + " uid=\"" + ResourceUID::get_singleton()->id_to_text(p_uid) + "\"]");
 	} else {
 		String script_res_text;
 		if (!script_class.is_empty()) {
 			script_res_text = "script_class=\"" + script_class + "\" ";
 		}
 
-		fw->store_string("[gd_resource type=\"" + res_type + "\" " + script_res_text + "load_steps=" + itos(resources_total) + " format=" + itos(format_version) + " uid=\"" + ResourceUID::get_singleton()->id_to_text(p_uid) + "\"]");
+		fw->store_string("[gd_resource type=\"" + res_type + "\" " + script_res_text + "format=" + itos(format_version) + " uid=\"" + ResourceUID::get_singleton()->id_to_text(p_uid) + "\"]");
 	}
 
 	uint8_t c = f->get_8();
